@@ -13,7 +13,8 @@
   root.setAttribute('data-native-app', 'android');
   const style = document.createElement('style');
   style.textContent = 'html{-webkit-tap-highlight-color:transparent}' +
-    'button,nav,label,[role=button],[role=tab],[role=menuitem]{-webkit-user-select:none;user-select:none}';
+    'button,nav,label,[role=button],[role=tab],[role=menuitem]{-webkit-user-select:none;user-select:none}' +
+    'iframe[title="Powered by Netlify"]{display:none!important}';
   (document.head || root).appendChild(style);
 
   // ---- files ----

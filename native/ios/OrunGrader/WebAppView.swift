@@ -236,7 +236,8 @@ private let shellScript = #"""
   const style = document.createElement('style');
   style.textContent = 'html{-webkit-tap-highlight-color:transparent}' +
     'a,button,img,svg,nav,[role=button],[role=tab],[role=menuitem]{-webkit-touch-callout:none}' +
-    'button,nav,label,[role=button],[role=tab],[role=menuitem],.login-submit,.login-google{-webkit-user-select:none;user-select:none}';
+    'button,nav,label,[role=button],[role=tab],[role=menuitem],.login-submit,.login-google{-webkit-user-select:none;user-select:none}' +
+    'iframe[title="Powered by Netlify"]{display:none!important}';
   (document.head || root).appendChild(style);
   const lockZoom = () => {
     const meta = document.querySelector('meta[name=viewport]');
