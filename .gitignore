@@ -1,0 +1,15 @@
+
+build-logs/
+OrunGrader-simulator.zip
+node_modules/
+native/ios/build/
+native/android/.gradle/
+native/android/build/
+native/android/app/build/
+*.p12
+*.p8
+*.mobileprovision
+*.keystore
+*.jks
+keystore.properties
+local.properties

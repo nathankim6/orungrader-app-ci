@@ -1,0 +1,66 @@
+name: iOS unsigned archive
+# Builds an UNSIGNED Release archive on a GitHub-hosted Mac. Signing happens elsewhere;
+# this workflow never touches certificates, profiles, App Store Connect or review.
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: CFBundleVersion
+        required: true
+        default: '1'
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      BUILD_NUMBER: ${{ inputs.build_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate build number
+        run: '[[ "$BUILD_NUMBER" =~ ^[1-9][0-9]*$ ]]'
+      - name: Archive (unsigned)
+        run: |
+          set -euo pipefail
+          mkdir -p native/ios/build
+          xcodebuild -version
+          xcodebuild -project native/ios/OrunGrader.xcodeproj -scheme OrunGrader \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/native/ios/build/OrunGrader.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" archive 2>&1 | tee native/ios/build/archive.log | grep -E "error|warning: .*swift|ARCHIVE" || true
+          test -d native/ios/build/OrunGrader.xcarchive/Products/Applications/OrunGrader.app
+          cd native/ios/build && ditto -c -k --keepParent OrunGrader.xcarchive OrunGrader-unsigned-xcarchive.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OrunGrader-unsigned-xcarchive-${{ inputs.build_number }}
+          path: native/ios/build/OrunGrader-unsigned-xcarchive.zip
+          retention-days: 7
+      - name: Simulator launch smoke (best effort)
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          mkdir -p smoke
+          xcodebuild -project native/ios/OrunGrader.xcodeproj -scheme OrunGrader -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath native/ios/build/sim \
+            CODE_SIGNING_ALLOWED=NO build > smoke/sim-build.log 2>&1
+          APP=native/ios/build/sim/Build/Products/Debug-iphonesimulator/OrunGrader.app
+          for FAMILY in "iPhone" "iPad"; do
+            UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('$FAMILY')))")
+            xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl install "$UDID" "$APP"
+            xcrun simctl launch "$UDID" com.orungrader.app
+            sleep 25
+            xcrun simctl io "$UDID" screenshot "smoke/$FAMILY-launch.png"
+            xcrun simctl shutdown "$UDID" || true
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OrunGrader-ios-logs-${{ inputs.build_number }}
+          path: |
+            native/ios/build/archive.log
+            smoke/
+          retention-days: 7
